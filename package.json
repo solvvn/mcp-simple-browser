@@ -1,6 +1,6 @@
 {
   "name": "@solvvn/mcp-simple-browser",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "type": "module",
   "main": "dist/index.js",
   "engines": {
@@ -39,7 +39,7 @@
   "license": "MIT",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
-    "cloakbrowser": "^0.6.4",
+    "cloakbrowser": "^0.6.5",
     "dotenv": "^17.4.2",
     "playwright-core": "^1.53.2",
     "zod": "^4.4.3"

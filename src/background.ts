@@ -168,8 +168,10 @@ export async function launchDetached(options: DetachedOptions, userDataDir?: str
   // CloakBrowser leaves an HTTP proxy to Playwright's launch, which this skips.
   const proxy = resolved.proxy && !resolved.proxy.username ? [`--proxy-server=${resolved.proxy.server}`] : [];
   const ignored = new Set(Array.isArray(resolved.ignoreDefaultArgs) ? resolved.ignoreDefaultArgs : []);
+  // CloakBrowser always disables the sandbox; only Linux (root, containers) may need that.
+  const keepNoSandbox = process.platform === "linux";
   const args = [
-    ...(resolved.args ?? []),
+    ...(resolved.args ?? []).filter((arg) => keepNoSandbox || arg !== "--no-sandbox"),
     ...proxy,
     ...PLAYWRIGHT_DEFAULTS.filter((arg) => !ignored.has(arg)),
     ...(headless ? HEADLESS_FLAGS : []),
