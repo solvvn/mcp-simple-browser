@@ -110,12 +110,57 @@ async function devToolsPort(dir: string, since: number): Promise<string> {
   return (await readFile(file, "utf8")).split("\n")[0].trim();
 }
 
+export type BrowserChannel = "chrome" | "chrome-beta" | "chrome-dev" | "chrome-canary" | "msedge";
+
+// Launch the machine's own Chrome/Edge instead of CloakBrowser's bundled build.
+export type DetachedOptions = LaunchOptions & { executablePath?: string; channel?: BrowserChannel };
+
+const CHANNEL_PATHS: Record<BrowserChannel, { darwin: string; win32: string[]; linux: string[] }> = {
+  chrome: {
+    darwin: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    win32: ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"],
+    linux: ["google-chrome", "google-chrome-stable"],
+  },
+  "chrome-beta": {
+    darwin: "/Applications/Google Chrome Beta.app/Contents/MacOS/Google Chrome Beta",
+    win32: ["C:/Program Files/Google/Chrome Beta/Application/chrome.exe"],
+    linux: ["google-chrome-beta"],
+  },
+  "chrome-dev": {
+    darwin: "/Applications/Google Chrome Dev.app/Contents/MacOS/Google Chrome Dev",
+    win32: ["C:/Program Files/Google/Chrome Dev/Application/chrome.exe"],
+    linux: ["google-chrome-unstable"],
+  },
+  "chrome-canary": {
+    darwin: "/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary",
+    win32: ["C:/Users/%USERNAME%/AppData/Local/Google/Chrome SxS/Application/chrome.exe"],
+    linux: [],
+  },
+  msedge: {
+    darwin: "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    win32: ["C:/Program Files/Microsoft/Edge/Application/msedge.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"],
+    linux: ["microsoft-edge", "microsoft-edge-stable"],
+  },
+};
+
+function resolveChannel(channel: BrowserChannel): string {
+  const entry = CHANNEL_PATHS[channel];
+  if (!entry) throw new Error(`unknown browser channel "${channel}"`);
+  const candidates = process.platform === "darwin" ? [entry.darwin] : process.platform === "win32" ? entry.win32 : entry.linux;
+  // On Linux the binaries live on PATH, so a bare name is left for spawn to resolve.
+  const found = process.platform === "linux" ? candidates[0] : candidates.find((path) => existsSync(path));
+  if (!found) throw new Error(`"${channel}" was not found on this machine; pass executablePath instead`);
+  return found;
+}
+
 // Every browser is started detached and reachable over CDP, so another
 // instance can attach to it and it can outlive the instance that started it.
-export async function launchDetached(options: LaunchOptions, userDataDir?: string): Promise<Launched> {
+export async function launchDetached(options: DetachedOptions, userDataDir?: string): Promise<Launched> {
   const headless = options.headless ?? true;
-  const resolved = await buildLaunchOptions({ ...options, headless });
-  const executable = resolved.executablePath!;
+  const ownBinary = options.executablePath ?? (options.channel ? resolveChannel(options.channel) : undefined);
+  // Stock Chrome ignores CloakBrowser's --fingerprint-* binary flags, so drop them.
+  const resolved = await buildLaunchOptions({ ...options, headless, ...(ownBinary ? { stealthArgs: false } : {}) });
+  const executable = ownBinary ?? resolved.executablePath!;
   const tempDir = userDataDir ? undefined : await mkdtemp(join(tmpdir(), "mcp-browser-"));
   const dir = userDataDir ?? tempDir!;
   const env = Object.entries(resolved.env ?? {}).filter(([key]) => key.startsWith("CLOAKBROWSER"));

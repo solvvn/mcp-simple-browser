@@ -6,7 +6,7 @@ import { chromium } from "playwright-core";
 import type { Browser, BrowserContext, BrowserContextOptions, CDPSession, Dialog, Page, Request, Response } from "playwright-core";
 import { consoleScript, overlayScript, vitalsScript } from "./overlay.js";
 import { closeBrowser, killBrowserSync, launchDetached, parseProxy } from "./background.js";
-import type { Launched } from "./background.js";
+import type { BrowserChannel, Launched } from "./background.js";
 import {
   addHolder, alive, allSessionRows, consoleSince, deleteSessionRow, findSessionRow, insertConsole, reap, registerSession, releaseHolder, tryLock,
   unlock,
@@ -41,6 +41,8 @@ export interface SessionOptions {
   headless?: boolean;
   cdpUrl?: string;
   userDataDir?: string;
+  executablePath?: string;
+  channel?: BrowserChannel;
   storageState?: string;
   proxy?: string;
   userAgent?: string;
@@ -214,6 +216,8 @@ export class Session {
       ...(o.proxy ? { proxy: o.proxy } : {}),
       ...(o.locale ? { locale: o.locale } : {}),
       ...(o.timezone ? { timezone: o.timezone } : {}),
+      ...(o.executablePath ? { executablePath: o.executablePath } : {}),
+      ...(o.channel ? { channel: o.channel } : {}),
     };
 
     if (this.attached) {
